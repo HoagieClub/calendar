@@ -40,6 +40,7 @@ def _parse_query_datetime(value: str) -> datetime | None:
 
 class EventSerializer(serializers.ModelSerializer):
 	is_saved = serializers.BooleanField(read_only=True, default=False)
+	category_names = serializers.SlugRelatedField(source="category", many=True, read_only=True, slug_field="name")
 
 	name = serializers.CharField(
 		max_length=100,
@@ -84,20 +85,21 @@ class EventSerializer(serializers.ModelSerializer):
 	class Meta:
 		model = Event
 		fields = [
-			"id",
-			"start",
-			"end",
-			"name",
-			"location",
-			"description",
-			"host",
-			"owner_netid",
-			"owner_email",
-			"category",
-			"from_mail",
-			"ordering",
-			"is_saved",
-		]
+	"id",
+	"start",
+	"end",
+	"name",
+	"location",
+	"description",
+	"host",
+	"owner_netid",
+	"owner_email",
+	"category",
+	"category_names",
+	"from_mail",
+	"ordering",
+	"is_saved",
+]
 		read_only_fields = ["id", "owner_netid", "owner_email", "created_at", "updated_at"]
 
 
