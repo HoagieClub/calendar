@@ -193,12 +193,23 @@ export default function CalendarPage({
 	const [view, setView] = useState<ViewType>('Week');
 	const [currentDate, setCurrentDate] = useState(new Date());
 	const [isAddOpen, setIsAddOpen] = useState(false);
+	// Start and end picked by dragging (or clicking) on the Week/Day grid (CALR-34).
+	const [createRange, setCreateRange] = useState<{ start: Date; end: Date } | null>(null);
 	const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 	const [searchOpen, setSearchOpen] = useState(false);
 	// Bumped after a successful create so the visible view refetches without a reload.
 	const [eventsVersion, setEventsVersion] = useState(0);
 
-	const openAddEvent = onAddEvent ?? (() => setIsAddOpen(true));
+	const openAddEvent =
+		onAddEvent ??
+		(() => {
+			setCreateRange(null);
+			setIsAddOpen(true);
+		});
+	const openAddEventForRange = (start: Date, end: Date) => {
+		setCreateRange({ start, end });
+		setIsAddOpen(true);
+	};
 
 	const goToToday = () => setCurrentDate(new Date());
 	const goBack = () => setCurrentDate(navigate(view, currentDate, -1));
@@ -377,6 +388,7 @@ export default function CalendarPage({
 								date={currentDate}
 								onSelect={onSelect}
 								onAddEvent={openAddEvent}
+								onCreateRange={openAddEventForRange}
 								refreshToken={eventsVersion}
 							/>
 						</div>
@@ -387,6 +399,7 @@ export default function CalendarPage({
 								date={currentDate}
 								onSelect={onSelect}
 								onAddEvent={openAddEvent}
+								onCreateRange={openAddEventForRange}
 								refreshToken={eventsVersion}
 							/>
 						</div>
@@ -430,6 +443,8 @@ export default function CalendarPage({
 				open={isAddOpen}
 				onClose={() => setIsAddOpen(false)}
 				onCreated={() => setEventsVersion((n) => n + 1)}
+				initialStart={createRange?.start}
+				initialEnd={createRange?.end}
 			/>
 		</div>
 	);

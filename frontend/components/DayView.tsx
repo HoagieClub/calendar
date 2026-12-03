@@ -1,11 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { Pane, Text, majorScale } from 'evergreen-ui';
 
 import AllDayStrip, { useScrollbarWidth } from '@/components/AllDayStrip';
 import Event, { type CalendarEvent, type EventCategory } from '@/components/Event';
+import {
+	SelectionGhost,
+	useGridSelection,
+	type CreateRangeHandler,
+} from '@/components/gridSelection/useGridSelection';
 import { Empty, ErrorState, Loading } from '@/components/states';
 import { endMinutes, isAllDayEvent } from '@/lib/allDayEvents';
 import { useEvents } from '@/lib/hoagie-ui/useEvents';
@@ -47,11 +52,14 @@ export function DayView({
 	date,
 	onSelect,
 	onAddEvent,
+	onCreateRange,
 	refreshToken,
 }: {
 	date: Date;
 	onSelect?: (event: ApiEvent) => void;
 	onAddEvent?: () => void;
+	/** Drag (or click) on an empty slot reports the chosen range here. */
+	onCreateRange?: CreateRangeHandler;
 	/** Bump to refetch the current range without a reload (see useEvents). */
 	refreshToken?: number;
 }) {
@@ -60,6 +68,10 @@ export function DayView({
 	const endTime = new Date(date);
 	endTime.setHours(23, 59, 59, 0);
 	const { events, isLoading, error, retry } = useEvents(startTime, endTime, refreshToken);
+	const { selection, beginSelection } = useGridSelection({
+		hourHeight: HOUR_HEIGHT,
+		onCreateRange,
+	});
 	const timedEvents = events.filter(
 		(event) => !isAllDayEvent(event) && new Date(event.end).getTime() > startTime.getTime()
 	);
@@ -191,7 +203,11 @@ export function DayView({
 							bottom={0}
 							left={TIME_LABEL_WIDTH}
 							right={majorScale(2)}
+							onMouseDown={(e: MouseEvent<HTMLElement>) => beginSelection(e, date, 0)}
 						>
+							{selection && (
+								<SelectionGhost selection={selection} hourHeight={HOUR_HEIGHT} />
+							)}
 							{cardEvents.map((event, index) => {
 								const duration = event.endHour - event.startHour;
 								const top = event.startHour * HOUR_HEIGHT;
