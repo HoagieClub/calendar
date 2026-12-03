@@ -51,6 +51,12 @@ export interface AddEventModalProps {
 	onClose: () => void;
 	/** Called with the created event so the calendar can render it without a reload. */
 	onCreated?: (event: CreatedEvent) => void;
+	/**
+	 * Pre-fill start and end, e.g. from a drag on the calendar grid (CALR-34). Without them the
+	 * modal defaults to a one-hour slot starting at the next full hour.
+	 */
+	initialStart?: Date;
+	initialEnd?: Date;
 }
 
 interface FormState {
@@ -149,9 +155,9 @@ function roundToNextHour(d: Date): Date {
 	return next;
 }
 
-function defaultForm(): FormState {
-	const start = roundToNextHour(new Date());
-	const end = new Date(start.getTime() + 60 * 60 * 1000);
+function defaultForm(initialStart?: Date, initialEnd?: Date): FormState {
+	const start = initialStart ?? roundToNextHour(new Date());
+	const end = initialEnd ?? new Date(start.getTime() + 60 * 60 * 1000);
 	return {
 		name: '',
 		startDate: toDateInput(start),
@@ -265,21 +271,27 @@ function Label({
 	);
 }
 
-export function AddEventModal({ open, onClose, onCreated }: AddEventModalProps) {
-	const [form, setForm] = useState<FormState>(defaultForm);
+export function AddEventModal({
+	open,
+	onClose,
+	onCreated,
+	initialStart,
+	initialEnd,
+}: AddEventModalProps) {
+	const [form, setForm] = useState<FormState>(() => defaultForm(initialStart, initialEnd));
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const [categories, setCategories] = useState<Category[]>([]);
 	const [categoriesLoading, setCategoriesLoading] = useState(false);
 	const [categoriesError, setCategoriesError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
-	// Reset the form each time the modal opens.
+	// Reset the form each time the modal opens, using the pre-filled range if there is one.
 	useEffect(() => {
 		if (open) {
-			setForm(defaultForm());
+			setForm(defaultForm(initialStart, initialEnd));
 			setErrors({});
 		}
-	}, [open]);
+	}, [open, initialStart, initialEnd]);
 
 	// Load categories when the modal opens.
 	useEffect(() => {

@@ -5,6 +5,11 @@ import { useEffect, useRef } from 'react';
 import { useTheme } from 'evergreen-ui';
 
 import AllDayStrip, { useScrollbarWidth } from '@/components/AllDayStrip';
+import {
+	SelectionGhost,
+	useGridSelection,
+	type CreateRangeHandler,
+} from '@/components/gridSelection/useGridSelection';
 import { Empty, ErrorState, Loading } from '@/components/states';
 import { endMinutes, isAllDayEvent } from '@/lib/allDayEvents';
 import { useEvents, getCategoryColor } from '@/lib/hoagie-ui/useEvents';
@@ -146,11 +151,14 @@ export default function WeekView({
 	date,
 	onSelect,
 	onAddEvent,
+	onCreateRange,
 	refreshToken,
 }: {
 	date: Date;
 	onSelect?: (event: CalendarEvent) => void;
 	onAddEvent?: () => void;
+	/** Drag (or click) on an empty slot reports the chosen range here. */
+	onCreateRange?: CreateRangeHandler;
 	/** Bump to refetch the current range without a reload (see useEvents). */
 	refreshToken?: number;
 }) {
@@ -166,6 +174,10 @@ export default function WeekView({
 	const endTime = new Date(weekDates[6]);
 	endTime.setHours(23, 59, 59);
 	const { events, isLoading, error, retry } = useEvents(startTime, endTime, refreshToken);
+	const { selection, beginSelection } = useGridSelection({
+		hourHeight: HOUR_HEIGHT,
+		onCreateRange,
+	});
 
 	useEffect(() => {
 		if (scrollRef.current) {
@@ -325,6 +337,7 @@ export default function WeekView({
 								return (
 									<div
 										key={colIdx}
+										onMouseDown={(e) => beginSelection(e, date, colIdx)}
 										style={{
 											flex: 1,
 											borderLeft: `1px solid ${colors.gray400}`,
@@ -465,6 +478,13 @@ export default function WeekView({
 													</div>
 												);
 											}
+										)}
+
+										{selection?.dayIndex === colIdx && (
+											<SelectionGhost
+												selection={selection}
+												hourHeight={HOUR_HEIGHT}
+											/>
 										)}
 									</div>
 								);
