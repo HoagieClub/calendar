@@ -22,3 +22,20 @@ export type HoagieUser = {
 	name?: string;
 	email?: string;
 };
+
+export type CalendarEvent = {
+	id: string;
+	start: string; // ISO datetime string
+	end: string; // ISO datetime string
+	name: string;
+	location: string;
+	description: string;
+	host: string;
+	owner: string;
+	owner_netid?: string; // Sent by the backend since CALR-24
+	owner_email?: string; // Sent by the backend since CALR-24
+	category: string;
+	is_saved?: boolean; // Whether the logged-in user saved this event (not sent by the backend yet)
+	from_mail: boolean;
+	ordering: number;
+};

@@ -38,6 +38,8 @@
 		"next-env.d.ts",
 		"**/*.ts",
 		"**/*.tsx",
+		"lib/allDayEvents.test.mjs",
+		"lib/eventOwnership.test.mjs",
 		"postcss.config.mjs",
 		".next/types/**/*.ts",
 		"eslint.config.mjs",
