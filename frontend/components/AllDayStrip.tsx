@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { layoutAllDayEvents } from '@/lib/allDayEvents';
-import { getCategoryColor } from '@/lib/hoagie-ui/useEvents';
+import { getCategoryColorByName } from '@/lib/hoagie-ui/useEvents';
 import type { CalendarEvent } from '@/types';
 
 /** Match the non-scrolling strip to the usable width of the hour grid. */
@@ -108,7 +108,7 @@ export default function AllDayStrip({
 							margin: '2px 3px',
 							borderRadius: 4,
 							border: 0,
-							background: getCategoryColor(event.category).border,
+							background: getCategoryColorByName(event.category).border,
 							color: 'white',
 							display: 'flex',
 							alignItems: 'center',
