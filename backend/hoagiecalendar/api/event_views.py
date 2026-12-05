@@ -82,6 +82,11 @@ class EventSerializer(serializers.ModelSerializer):
 		read_only=True,
 	)
 
+	attending_count = serializers.SerializerMethodField(read_only=True)
+
+	def get_attending_count(self, obj: Event) -> int:
+		return obj.attending_count()
+
 	class Meta:
 		model = Event
 		fields = [
@@ -99,8 +104,9 @@ class EventSerializer(serializers.ModelSerializer):
 			"from_mail",
 			"ordering",
 			"is_saved",
+			"attending_count",
 		]
-		read_only_fields = ["id", "owner_netid", "owner_email", "created_at", "updated_at"]
+		read_only_fields = ["id", "owner_netid", "owner_email", "created_at", "updated_at", "attending_count"]
 
 
 class EventView(APIView):

@@ -19,7 +19,8 @@ class AttendeesMigrationTests(TransactionTestCase):
 	def test_attendees_table_is_removed_for_fresh_and_existing_migrations(self):
 		initial = ("hoagiecalendar", "0001_initial")
 		second = ("hoagiecalendar", "0002_alter_event_options_remove_event_attendees_and_more")
-		latest = ("hoagiecalendar", "0003_remove_legacy_attendees_table")
+		legacy_table_cleanup = ("hoagiecalendar", "0003_remove_legacy_attendees_table")
+		latest = ("hoagiecalendar", "0005_event_attendees")
 		self.addCleanup(lambda: MigrationExecutor(connection).migrate([latest]))
 		executor = MigrationExecutor(connection)
 		executor.migrate([initial])
@@ -44,8 +45,10 @@ class AttendeesMigrationTests(TransactionTestCase):
 		with connection.schema_editor() as editor:
 			editor.create_model(through)
 		through.objects.create(event_id=event.pk, user_id=old_user.pk)
-		MigrationExecutor(connection).migrate([latest])
+		MigrationExecutor(connection).migrate([legacy_table_cleanup])
 		self.assertNotIn("Event_attendees", connection.introspection.table_names())
+		MigrationExecutor(connection).migrate([latest])
+		self.assertIn("Event_attendees", connection.introspection.table_names())
 		Event.objects.get(pk=event.pk).delete()
 		get_user_model().objects.get(pk=old_user.pk).delete()
 

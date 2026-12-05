@@ -19,6 +19,7 @@ from django.contrib import admin
 from django.urls import path
 
 from hoagiecalendar.api.event_views import EventDetailView, EventSaveView, EventView
+from hoagiecalendar.api.user_event_attending_view import UserEventAttendingView
 from hoagiecalendar.api.user_events_view import UserEventsView, UserSavedEventsView
 
 urlpatterns = [
@@ -27,5 +28,7 @@ urlpatterns = [
 	path("event/<int:event_id>/", EventDetailView.as_view(), name="event-detail"),
 	path("event/<int:event_id>/save/", EventSaveView.as_view(), name="event-save"),
 	path("user/events/", UserEventsView.as_view(), name="user-events"),
+	path("user/events/created", UserEventsView.as_view(), name="user-events-created"),
+	path("user/events/attending", UserEventAttendingView.as_view(), name="user-events-attending"),
 	path("user/saved/", UserSavedEventsView.as_view(), name="user-saved"),
 ]
