@@ -31,12 +31,24 @@ export function isEventOwner(
 	return Boolean(owner) && Boolean(user) && owner === user;
 }
 
+/** The HTTP status on a failed request's error, if it has one. */
+function errorStatus(error: unknown): unknown {
+	return error && typeof error === 'object' && 'status' in error
+		? (error as { status: unknown }).status
+		: undefined;
+}
+
+/**
+ * True when a delete failed with 404: the event may already be gone (e.g. deleted in another
+ * tab), so the calendar should refetch instead of keep showing it.
+ */
+export function isNotFoundError(error: unknown): boolean {
+	return errorStatus(error) === 404;
+}
+
 /** A message to show the user when deleting an event fails. */
 export function deleteErrorMessage(error: unknown): string {
-	const status =
-		error && typeof error === 'object' && 'status' in error
-			? (error as { status: unknown }).status
-			: undefined;
+	const status = errorStatus(error);
 	if (status === 403) {
 		return 'You can only delete events you created.';
 	}

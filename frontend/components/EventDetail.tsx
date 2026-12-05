@@ -38,7 +38,7 @@ import {
 import { toast } from 'sonner';
 
 import { backendFetch } from '@/lib/backendFetch';
-import { deleteErrorMessage, isEventOwner } from '@/lib/eventOwnership';
+import { deleteErrorMessage, isEventOwner, isNotFoundError } from '@/lib/eventOwnership';
 import { getCategoryColor } from '@/lib/hoagie-ui/useEvents';
 import type { CalendarEvent } from '@/types';
 
@@ -227,6 +227,8 @@ type EventDetailProps = {
 	currentUserNetid?: string;
 	// Called after the event was deleted on the backend, so the calendar can drop it.
 	onDeleted?: (event: CalendarEvent) => void;
+	// Called when a delete gets a 404, so the calendar can refetch in case the event is already gone.
+	onStale?: () => void;
 };
 
 export function EventDetail({
@@ -235,6 +237,7 @@ export function EventDetail({
 	anchorRect,
 	currentUserNetid,
 	onDeleted,
+	onStale,
 }: EventDetailProps) {
 	const { colors } = useTheme();
 	const [popupHeight, setPopupHeight] = useState(0);
@@ -299,6 +302,11 @@ export function EventDetail({
 			// Keep the popup open and the event on the calendar, and say what went wrong.
 			toast.error('Could not delete event', { description: deleteErrorMessage(error) });
 			setIsConfirmingDelete(false);
+			// A 404 may mean the event was already deleted (e.g. in another tab): refetch so the
+			// calendar matches the backend. If it still exists, the refetch just shows it again.
+			if (isNotFoundError(error)) {
+				onStale?.();
+			}
 		} finally {
 			setIsDeleting(false);
 		}

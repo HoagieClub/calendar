@@ -216,6 +216,12 @@ export default function CalendarPage({
 	// Stable, because the popup re-adds its scroll/resize listeners whenever onClose changes.
 	const closeEventDetail = useCallback(() => setSelected(null), []);
 
+	// After a delete, or a delete that found the event already gone: close the popup and refetch.
+	function closeAndRefetch() {
+		setSelected(null);
+		setEventsVersion((n) => n + 1);
+	}
+
 	const openAddEvent = onAddEvent ?? (() => setIsAddOpen(true));
 
 	const goToToday = () => setCurrentDate(new Date());
@@ -454,10 +460,8 @@ export default function CalendarPage({
 				anchorRect={selected?.anchorRect ?? null}
 				currentUserNetid={currentUserNetid}
 				onClose={closeEventDetail}
-				onDeleted={() => {
-					setSelected(null);
-					setEventsVersion((n) => n + 1);
-				}}
+				onDeleted={closeAndRefetch}
+				onStale={closeAndRefetch}
 			/>
 		</div>
 	);

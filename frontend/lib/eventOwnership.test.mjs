@@ -13,7 +13,7 @@ const compiled = ts.transpileModule(
 // Pass the host Error so `instanceof Error` works on errors created in this file.
 const context = { exports: {}, Error };
 vm.runInNewContext(compiled, context);
-const { netidFromEmail, isEventOwner, deleteErrorMessage } = context.exports;
+const { netidFromEmail, isEventOwner, deleteErrorMessage, isNotFoundError } = context.exports;
 
 await test('netidFromEmail takes the part before the @', () => {
 	assert.equal(netidFromEmail('abc123@princeton.edu'), 'abc123');
@@ -46,4 +46,10 @@ await test('deleteErrorMessage explains 403, 404, other errors and unknown value
 	assert.equal(deleteErrorMessage(new Error('Network down')), 'Network down');
 	assert.equal(deleteErrorMessage('x'), 'Something went wrong. Please try again.');
 	assert.equal(deleteErrorMessage(null), 'Something went wrong. Please try again.');
+});
+await test('isNotFoundError is true only for a 404', () => {
+	assert.equal(isNotFoundError({ status: 404 }), true);
+	assert.equal(isNotFoundError({ status: 403 }), false);
+	assert.equal(isNotFoundError(new Error('Network down')), false);
+	assert.equal(isNotFoundError(null), false);
 });
