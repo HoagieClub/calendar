@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { Heading, Pane, Text, useTheme } from 'evergreen-ui';
 
@@ -93,7 +93,7 @@ type EventProps = {
 	left: string;
 	width: string;
 	height: number;
-	onClick?: () => void;
+	onClick?: (e: MouseEvent<HTMLElement>) => void;
 };
 
 export function Event({ event, top, left, width, height, onClick }: EventProps) {

@@ -6,6 +6,7 @@ import { Pane, Text, majorScale } from 'evergreen-ui';
 
 import AllDayStrip, { useScrollbarWidth } from '@/components/AllDayStrip';
 import Event, { type CalendarEvent, type EventCategory } from '@/components/Event';
+import type { AnchorRect } from '@/components/EventDetail';
 import { Empty, ErrorState, Loading } from '@/components/states';
 import { endMinutes, isAllDayEvent } from '@/lib/allDayEvents';
 import { useEvents } from '@/lib/hoagie-ui/useEvents';
@@ -50,7 +51,7 @@ export function DayView({
 	refreshToken,
 }: {
 	date: Date;
-	onSelect?: (event: ApiEvent) => void;
+	onSelect?: (event: ApiEvent, anchorRect?: AnchorRect) => void;
 	onAddEvent?: () => void;
 	/** Bump to refetch the current range without a reload (see useEvents). */
 	refreshToken?: number;
@@ -222,7 +223,12 @@ export function DayView({
 										left={`calc(${lane * (100 / EVENT_LANES)}% + 8px)`}
 										width={laneWidth}
 										height={Math.max(height - 4 - topGap - bottomGap, 52)}
-										onClick={() => onSelect?.(timedEvents[index])}
+										onClick={(e) =>
+											onSelect?.(
+												timedEvents[index],
+												e.currentTarget.getBoundingClientRect()
+											)
+										}
 									/>
 								);
 							})}

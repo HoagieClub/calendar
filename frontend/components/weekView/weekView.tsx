@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { useTheme } from 'evergreen-ui';
 
 import AllDayStrip, { useScrollbarWidth } from '@/components/AllDayStrip';
+import type { AnchorRect } from '@/components/EventDetail';
 import { Empty, ErrorState, Loading } from '@/components/states';
 import { endMinutes, isAllDayEvent } from '@/lib/allDayEvents';
 import { useEvents, getCategoryColor } from '@/lib/hoagie-ui/useEvents';
@@ -149,7 +150,7 @@ export default function WeekView({
 	refreshToken,
 }: {
 	date: Date;
-	onSelect?: (event: CalendarEvent) => void;
+	onSelect?: (event: CalendarEvent, anchorRect?: AnchorRect) => void;
 	onAddEvent?: () => void;
 	/** Bump to refetch the current range without a reload (see useEvents). */
 	refreshToken?: number;
@@ -373,7 +374,12 @@ export default function WeekView({
 													<div
 														key={event.id}
 														title={event.name}
-														onClick={() => onSelect?.(event)}
+														onClick={(e) =>
+															onSelect?.(
+																event,
+																e.currentTarget.getBoundingClientRect()
+															)
+														}
 														style={{
 															position: 'absolute',
 															top: top + 1,

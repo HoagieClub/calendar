@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
+import type { AnchorRect } from '@/components/EventDetail';
 import { layoutAllDayEvents } from '@/lib/allDayEvents';
 import { getCategoryColor } from '@/lib/hoagie-ui/useEvents';
 import type { CalendarEvent } from '@/types';
@@ -38,7 +39,7 @@ export default function AllDayStrip({
 	dates: Date[];
 	gutter: number;
 	rightInset?: number;
-	onSelect?: (event: CalendarEvent) => void;
+	onSelect?: (event: CalendarEvent, anchorRect?: AnchorRect) => void;
 }) {
 	const { bars, hidden } = layoutAllDayEvents(events, dates);
 	const laneCount = Math.max(1, ...bars.map((bar) => bar.lane + 1));
@@ -101,7 +102,7 @@ export default function AllDayStrip({
 						key={event.id}
 						type='button'
 						title={event.name}
-						onClick={() => onSelect?.(event)}
+						onClick={(e) => onSelect?.(event, e.currentTarget.getBoundingClientRect())}
 						style={{
 							gridColumn: `${start + 1} / ${end + 2}`,
 							gridRow: lane + 1,
@@ -177,9 +178,12 @@ export default function AllDayStrip({
 											<button
 												key={event.id}
 												type='button'
-												onClick={() => {
+												onClick={(e) => {
+													// Measure before closing: closing removes this item from the page.
+													const rect =
+														e.currentTarget.getBoundingClientRect();
 													setOpenDay(null);
-													onSelect?.(event);
+													onSelect?.(event, rect);
 												}}
 												style={{
 													display: 'block',

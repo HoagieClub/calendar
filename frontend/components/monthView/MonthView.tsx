@@ -2,6 +2,7 @@
 
 import { useTheme } from 'evergreen-ui';
 
+import type { AnchorRect } from '@/components/EventDetail';
 import { ErrorState, Loading } from '@/components/states';
 import { useEvents, getCategoryColor } from '@/lib/hoagie-ui/useEvents';
 import type { CalendarEvent } from '@/types';
@@ -42,7 +43,7 @@ function formatEventTime(iso: string): string {
 interface MonthViewProps {
 	month?: number;
 	year?: number;
-	onSelect?: (event: CalendarEvent) => void;
+	onSelect?: (event: CalendarEvent, anchorRect?: AnchorRect) => void;
 	/** Bump to refetch the current range without a reload (see useEvents). */
 	refreshToken?: number;
 }
@@ -190,7 +191,12 @@ export default function MonthView({ month, year, onSelect, refreshToken }: Month
 														<div
 															key={event.id}
 															title={event.name}
-															onClick={() => onSelect?.(event)}
+															onClick={(e) =>
+																onSelect?.(
+																	event,
+																	e.currentTarget.getBoundingClientRect()
+																)
+															}
 															style={{
 																background: color.bg,
 																color: color.border,

@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { useTheme } from 'evergreen-ui';
 
 import { AddEventModal } from '@/components/addEvent/AddEventModal';
 import DayView from '@/components/DayView';
+import EventDetail, { type AnchorRect } from '@/components/EventDetail';
 import MonthView from '@/components/monthView/MonthView';
 import SearchBar from '@/components/search/SearchBar';
 import CalendarSidebar, { SIDEBAR_ID } from '@/components/sidebar/CalendarSidebar';
@@ -178,13 +179,17 @@ function ChevronRight() {
 export default function CalendarPage({
 	onSelect,
 	onAddEvent,
+	currentUserNetid,
 }: {
-	onSelect?: (event: CalendarEvent) => void;
+	/** Called after an event is clicked, in addition to opening the event popup. */
+	onSelect?: (event: CalendarEvent, anchorRect?: AnchorRect) => void;
 	/**
 	 * Called by the "+ New Event" button and the "Add an event." link in the empty Day and
 	 * Week states. Defaults to opening the built-in create modal.
 	 */
 	onAddEvent?: () => void;
+	/** The signed-in user's netid. Only that user's own events show Delete in the popup. */
+	currentUserNetid?: string;
 }) {
 	const { colors } = useTheme();
 	const themeColors = colors as unknown as Record<string, string>;
@@ -195,8 +200,21 @@ export default function CalendarPage({
 	const [isAddOpen, setIsAddOpen] = useState(false);
 	const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 	const [searchOpen, setSearchOpen] = useState(false);
-	// Bumped after a successful create so the visible view refetches without a reload.
+	// Bumped after a successful create or delete so the visible view refetches without a reload.
 	const [eventsVersion, setEventsVersion] = useState(0);
+	// The event shown in the popup, and where its card was on screen when it was clicked.
+	const [selected, setSelected] = useState<{
+		event: CalendarEvent;
+		anchorRect: AnchorRect | null;
+	} | null>(null);
+
+	function handleSelect(event: CalendarEvent, anchorRect?: AnchorRect) {
+		setSelected({ event, anchorRect: anchorRect ?? null });
+		onSelect?.(event, anchorRect);
+	}
+
+	// Stable, because the popup re-adds its scroll/resize listeners whenever onClose changes.
+	const closeEventDetail = useCallback(() => setSelected(null), []);
 
 	const openAddEvent = onAddEvent ?? (() => setIsAddOpen(true));
 
@@ -375,7 +393,7 @@ export default function CalendarPage({
 						<div style={{ height: '100%' }}>
 							<DayView
 								date={currentDate}
-								onSelect={onSelect}
+								onSelect={handleSelect}
 								onAddEvent={openAddEvent}
 								refreshToken={eventsVersion}
 							/>
@@ -385,7 +403,7 @@ export default function CalendarPage({
 						<div style={{ height: '100%' }}>
 							<WeekView
 								date={currentDate}
-								onSelect={onSelect}
+								onSelect={handleSelect}
 								onAddEvent={openAddEvent}
 								refreshToken={eventsVersion}
 							/>
@@ -396,7 +414,7 @@ export default function CalendarPage({
 							<MonthView
 								month={currentDate.getMonth()}
 								year={currentDate.getFullYear()}
-								onSelect={onSelect}
+								onSelect={handleSelect}
 								refreshToken={eventsVersion}
 							/>
 						</div>
@@ -430,6 +448,16 @@ export default function CalendarPage({
 				open={isAddOpen}
 				onClose={() => setIsAddOpen(false)}
 				onCreated={() => setEventsVersion((n) => n + 1)}
+			/>
+			<EventDetail
+				event={selected?.event ?? null}
+				anchorRect={selected?.anchorRect ?? null}
+				currentUserNetid={currentUserNetid}
+				onClose={closeEventDetail}
+				onDeleted={() => {
+					setSelected(null);
+					setEventsVersion((n) => n + 1);
+				}}
 			/>
 		</div>
 	);

@@ -19,7 +19,6 @@ import {
 	CalendarIcon,
 	CrossIcon,
 	Dialog,
-	EditIcon,
 	FlagIcon,
 	Heading,
 	IconButton,
@@ -36,7 +35,10 @@ import {
 	UserIcon,
 	useTheme,
 } from 'evergreen-ui';
+import { toast } from 'sonner';
 
+import { backendFetch } from '@/lib/backendFetch';
+import { deleteErrorMessage, isEventOwner } from '@/lib/eventOwnership';
 import { getCategoryColor } from '@/lib/hoagie-ui/useEvents';
 import type { CalendarEvent } from '@/types';
 
@@ -221,14 +223,26 @@ type EventDetailProps = {
 	onClose: () => void;
 	// Where the clicked card is on screen. Without it, the popup is centered.
 	anchorRect?: AnchorRect | null;
-	// The logged-in user's netid. Used to show Edit/Delete only to the event's creator.
+	// The logged-in user's netid. Used to show Delete only to the event's creator.
 	currentUserNetid?: string;
+	// Called after the event was deleted on the backend, so the calendar can drop it.
+	onDeleted?: (event: CalendarEvent) => void;
 };
 
-export function EventDetail({ event, onClose, anchorRect, currentUserNetid }: EventDetailProps) {
+export function EventDetail({
+	event,
+	onClose,
+	anchorRect,
+	currentUserNetid,
+	onDeleted,
+}: EventDetailProps) {
 	const { colors } = useTheme();
 	const [popupHeight, setPopupHeight] = useState(0);
 	const dialogRef = useRef<HTMLElement | null>(null);
+	// The "Delete this event?" dialog is open.
+	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+	// The DELETE request is in flight.
+	const [isDeleting, setIsDeleting] = useState(false);
 
 	// Runs when the popup's content appears on the page, so we can measure the popup's height.
 	const measurePopup = useCallback((node: HTMLDivElement | null) => {
@@ -240,8 +254,9 @@ export function EventDetail({ event, onClose, anchorRect, currentUserNetid }: Ev
 	}, []);
 
 	// The popup is pinned to where the card was, so close it if anything scrolls or the window resizes.
+	// Not while the delete dialog is open, so the popup stays put until the delete finishes.
 	useEffect(() => {
-		if (!event || !anchorRect) {
+		if (!event || !anchorRect || isConfirmingDelete) {
 			return;
 		}
 		function handleScroll(scrollEvent: Event) {
@@ -259,7 +274,7 @@ export function EventDetail({ event, onClose, anchorRect, currentUserNetid }: Ev
 			window.removeEventListener('scroll', handleScroll, true);
 			window.removeEventListener('resize', onClose);
 		};
-	}, [event, anchorRect, onClose]);
+	}, [event, anchorRect, onClose, isConfirmingDelete]);
 
 	if (!event) {
 		return null;
@@ -269,7 +284,25 @@ export function EventDetail({ event, onClose, anchorRect, currentUserNetid }: Ev
 		? getPopupPosition(anchorRect, popupHeight, window.innerWidth, window.innerHeight)
 		: null;
 
-	const isOwner = Boolean(event.owner_netid) && event.owner_netid === currentUserNetid;
+	const isOwner = isEventOwner(event.owner_netid, currentUserNetid);
+
+	async function handleConfirmDelete(deletedEvent: CalendarEvent) {
+		setIsDeleting(true);
+		try {
+			await backendFetch(`/event/${encodeURIComponent(deletedEvent.id)}/`, {
+				method: 'DELETE',
+			});
+			toast.success('Event deleted', { description: deletedEvent.name });
+			setIsConfirmingDelete(false);
+			onDeleted?.(deletedEvent);
+		} catch (error) {
+			// Keep the popup open and the event on the calendar, and say what went wrong.
+			toast.error('Could not delete event', { description: deleteErrorMessage(error) });
+			setIsConfirmingDelete(false);
+		} finally {
+			setIsDeleting(false);
+		}
+	}
 
 	const start = new Date(event.start);
 	const end = new Date(event.end);
@@ -277,77 +310,70 @@ export function EventDetail({ event, onClose, anchorRect, currentUserNetid }: Ev
 	const categoryColor = getCategoryColor(event.category);
 
 	return (
-		<Dialog
-			isShown
-			onCloseComplete={onClose}
-			hasHeader={false}
-			hasFooter={false}
-			width={POPUP_WIDTH}
-			overlayProps={{ className: styles.overlay }}
-			containerProps={{
-				borderRadius: 16,
-				boxShadow: '0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08)',
-				tabIndex: -1,
-				outline: 'none',
-				...(position && {
-					position: 'fixed',
-					top: position.top,
-					left: position.left,
-					marginX: 0,
-					marginY: 0,
-					maxHeight: `calc(100vh - ${SCREEN_MARGIN * 2}px)`,
-				}),
-			}}
-			contentContainerProps={{ paddingX: 24, paddingY: 24 }}
-		>
-			{({ close }) => (
-				<>
-					<Pane ref={measurePopup} display='flex' alignItems='flex-start'>
-						<Pane flex={1}>
-							<Pane
-								display='inline-block'
-								background={categoryColor.bg}
-								borderRadius={999}
-								paddingX={10}
-								paddingY={3}
-								marginBottom={10}
-							>
-								<Text
-									display='block'
-									fontSize={10}
-									lineHeight='14px'
-									fontWeight={700}
-									color={categoryColor.border}
-									textTransform='uppercase'
-									letterSpacing='0.08em'
+		<>
+			<Dialog
+				isShown
+				onCloseComplete={onClose}
+				// While the delete dialog is open, Escape and outside clicks should only close that one.
+				shouldCloseOnEscapePress={!isConfirmingDelete}
+				shouldCloseOnOverlayClick={!isConfirmingDelete}
+				hasHeader={false}
+				hasFooter={false}
+				width={POPUP_WIDTH}
+				overlayProps={{ className: styles.overlay }}
+				containerProps={{
+					borderRadius: 16,
+					boxShadow:
+						'0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08)',
+					tabIndex: -1,
+					outline: 'none',
+					...(position && {
+						position: 'fixed',
+						top: position.top,
+						left: position.left,
+						marginX: 0,
+						marginY: 0,
+						maxHeight: `calc(100vh - ${SCREEN_MARGIN * 2}px)`,
+					}),
+				}}
+				contentContainerProps={{ paddingX: 24, paddingY: 24 }}
+			>
+				{({ close }) => (
+					<>
+						<Pane ref={measurePopup} display='flex' alignItems='flex-start'>
+							<Pane flex={1}>
+								<Pane
+									display='inline-block'
+									background={categoryColor.bg}
+									borderRadius={999}
+									paddingX={10}
+									paddingY={3}
+									marginBottom={10}
 								>
-									{event.category}
-								</Text>
+									<Text
+										display='block'
+										fontSize={10}
+										lineHeight='14px'
+										fontWeight={700}
+										color={categoryColor.border}
+										textTransform='uppercase'
+										letterSpacing='0.08em'
+									>
+										{event.category}
+									</Text>
+								</Pane>
+								<Heading
+									fontFamily="'Poppins', sans-serif"
+									fontWeight={700}
+									fontSize={22}
+									lineHeight='28px'
+									color={colors.gray900}
+								>
+									{event.name}
+								</Heading>
 							</Pane>
-							<Heading
-								fontFamily="'Poppins', sans-serif"
-								fontWeight={700}
-								fontSize={22}
-								lineHeight='28px'
-								color={colors.gray900}
-							>
-								{event.name}
-							</Heading>
-						</Pane>
-						{isOwner && (
-							<>
-								{/* TODO: wired up by the edit/delete ticket */}
-								<IconButton
-									appearance='minimal'
-									size='small'
-									icon={<EditIcon color={colors.gray600} />}
-									aria-label='Edit event'
-									title='Edit event'
-									className={styles.actionButton}
-									marginLeft={8}
-									marginTop={4}
-								/>
-								{/* TODO: wired up by the edit/delete ticket */}
+							{/* TODO: add an owner-only Edit button that reopens AddEventModal pre-filled (don't fork the form). */}
+							{isOwner && (
 								<IconButton
 									appearance='minimal'
 									size='small'
@@ -355,83 +381,119 @@ export function EventDetail({ event, onClose, anchorRect, currentUserNetid }: Ev
 									aria-label='Delete event'
 									title='Delete event'
 									className={styles.actionButton}
-									marginLeft={2}
+									marginLeft={8}
 									marginTop={4}
+									onClick={() => setIsConfirmingDelete(true)}
 								/>
-							</>
-						)}
-						<IconButton
-							appearance='minimal'
-							icon={<CrossIcon color={colors.gray600} />}
-							aria-label='Close'
-							onClick={() => close()}
-							marginLeft={isOwner ? 2 : 8}
-						/>
-					</Pane>
+							)}
+							<IconButton
+								appearance='minimal'
+								icon={<CrossIcon color={colors.gray600} />}
+								aria-label='Close'
+								onClick={() => close()}
+								marginLeft={isOwner ? 2 : 8}
+							/>
+						</Pane>
 
-					<Pane marginTop={8}>
-						<DetailRow icon={<TimeIcon size={14} color={ICON_COLORS.clock} />}>
-							{formatDateTime(start, end)}
-							{status && ` · ${status}`}
-						</DetailRow>
-						<DetailRow icon={<PersonIcon size={14} color={ICON_COLORS.person} />}>
-							Hosted by {event.host}
-						</DetailRow>
-						{event.owner_netid && event.owner_email && (
-							<DetailRow icon={<UserIcon size={14} color={ICON_COLORS.person} />}>
-								Added by{' '}
-								<Link href={`mailto:${event.owner_email}`}>
-									{event.owner_netid}
+						<Pane marginTop={8}>
+							<DetailRow icon={<TimeIcon size={14} color={ICON_COLORS.clock} />}>
+								{formatDateTime(start, end)}
+								{status && ` · ${status}`}
+							</DetailRow>
+							<DetailRow icon={<PersonIcon size={14} color={ICON_COLORS.person} />}>
+								Hosted by {event.host}
+							</DetailRow>
+							{event.owner_netid && event.owner_email && (
+								<DetailRow icon={<UserIcon size={14} color={ICON_COLORS.person} />}>
+									Added by{' '}
+									<Link href={`mailto:${event.owner_email}`}>
+										{event.owner_netid}
+									</Link>
+								</DetailRow>
+							)}
+							<DetailRow icon={<MapMarkerIcon size={14} color={ICON_COLORS.pin} />}>
+								<Link
+									href={getMapsUrl(event.location)}
+									target='_blank'
+									rel='noopener noreferrer'
+								>
+									{event.location}
 								</Link>
 							</DetailRow>
-						)}
-						<DetailRow icon={<MapMarkerIcon size={14} color={ICON_COLORS.pin} />}>
-							<Link
-								href={getMapsUrl(event.location)}
-								target='_blank'
-								rel='noopener noreferrer'
+						</Pane>
+
+						<Pane
+							borderTop={`1px solid ${colors.gray300}`}
+							marginTop={16}
+							paddingTop={16}
+						>
+							<EventActions key={event.id} event={event} />
+						</Pane>
+
+						<Pane
+							borderTop={`1px solid ${colors.gray300}`}
+							marginTop={16}
+							paddingTop={16}
+						>
+							<Paragraph
+								color={event.description ? colors.gray700 : colors.muted}
+								fontSize={13}
+								lineHeight='20px'
+								whiteSpace='pre-wrap'
 							>
-								{event.location}
-							</Link>
-						</DetailRow>
-					</Pane>
+								{event.description || 'No description provided.'}
+							</Paragraph>
+						</Pane>
 
-					<Pane borderTop={`1px solid ${colors.gray300}`} marginTop={16} paddingTop={16}>
-						<EventActions key={event.id} event={event} />
-					</Pane>
-
-					<Pane borderTop={`1px solid ${colors.gray300}`} marginTop={16} paddingTop={16}>
-						<Paragraph
-							color={event.description ? colors.gray700 : colors.muted}
-							fontSize={13}
-							lineHeight='20px'
-							whiteSpace='pre-wrap'
-						>
-							{event.description || 'No description provided.'}
-						</Paragraph>
-					</Pane>
-
-					<Pane
-						borderTop={`1px solid ${colors.gray300}`}
-						marginTop={16}
-						paddingTop={16}
-						display='flex'
-						justifyContent='center'
-					>
-						<Link
-							href={getReportMailto(event)}
+						<Pane
+							borderTop={`1px solid ${colors.gray300}`}
+							marginTop={16}
+							paddingTop={16}
 							display='flex'
-							alignItems='center'
-							gap={6}
-							style={{ color: colors.red500 }}
+							justifyContent='center'
 						>
-							<FlagIcon size={12} color={colors.red500} />
-							Report this event
-						</Link>
-					</Pane>
-				</>
-			)}
-		</Dialog>
+							<Link
+								href={getReportMailto(event)}
+								display='flex'
+								alignItems='center'
+								gap={6}
+								style={{ color: colors.red500 }}
+							>
+								<FlagIcon size={12} color={colors.red500} />
+								Report this event
+							</Link>
+						</Pane>
+					</>
+				)}
+			</Dialog>
+			<Dialog
+				isShown={isConfirmingDelete}
+				title='Delete this event?'
+				intent='danger'
+				confirmLabel='Delete'
+				isConfirmLoading={isDeleting}
+				hasClose={!isDeleting}
+				shouldCloseOnEscapePress={!isDeleting}
+				shouldCloseOnOverlayClick={!isDeleting}
+				onCancel={() => {
+					if (!isDeleting) {
+						setIsConfirmingDelete(false);
+					}
+				}}
+				onCloseComplete={() => setIsConfirmingDelete(false)}
+				onConfirm={() => {
+					if (!isDeleting) {
+						void handleConfirmDelete(event);
+					}
+				}}
+				width={400}
+			>
+				<Paragraph color={colors.gray700}>
+					<strong>{event.name}</strong> will be removed from the calendar for everyone.
+					This can&apos;t be undone.
+				</Paragraph>
+			</Dialog>
+		</>
 	);
 }
 
