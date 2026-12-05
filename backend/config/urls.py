@@ -18,6 +18,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 
+from hoagiecalendar.api.category_view import CategoryView
 from hoagiecalendar.api.event_views import EventDetailView, EventSaveView, EventView
 from hoagiecalendar.api.user_events_view import UserEventsView, UserSavedEventsView
 
@@ -28,4 +29,5 @@ urlpatterns = [
 	path("event/<int:event_id>/save/", EventSaveView.as_view(), name="event-save"),
 	path("user/events/", UserEventsView.as_view(), name="user-events"),
 	path("user/saved/", UserSavedEventsView.as_view(), name="user-saved"),
+	path("category/", CategoryView.as_view(), name="category"),
 ]
